@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+  <title>轉盤</title>
+  <style>
+	:root{
+		--bg:#faf9f6;
+		--card:#ffffff;
+		--muted:#666;
+		--accent:#e76f51;
+		--accent-dark:#d45d45;
+		--shadow: 0 6px 18px rgba(15,15,15,0.08);
+		font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial;
+	}
+	:root.dark{
+		--bg:#0f1113;
+		--card:#111418;
+		--muted:#9aa3a8;
+		--accent:#ff8a65;
+		--accent-dark:#ff7043;
+		--shadow: 0 8px 28px rgba(0,0,0,0.6);
+		color-scheme: dark;
+	}
+	*{box-sizing:border-box}
+	html,body,#app{height:100%;margin:0;background:var(--bg);color:inherit}
+	body{display:flex;align-items:center;justify-content:center;padding:12px}
+	
+	#app{
+		width:100%;
+		max-width:980px;
+		height: calc(100vh - 24px);
+		display:flex;
+		gap:14px;
+	}
+	
+	.left{
+		width:360px;
+		background:var(--card);
+		border-radius:12px;
+		padding:14px;
+		display:flex;
+		flex-direction:column;
+		justify-content:space-between;
+		box-shadow:var(--shadow);
+	}
+	
+	.right{
+		flex:1;
+		display:flex;
+		align-items:center;
+		justify-content:center;
+	}
+	
+	.controls{overflow:auto; padding-right:6px; max-height:100%}
+	.input-row{display:flex;gap:8px}
+	.input-row input{
+		flex:1;
+		padding:10px 12px;
+		border-radius:8px;
+		border:1px solid #e6e2dc;
+		font-size:15px;
+		background:transparent;color:inherit;
+	}
+	.btn{
+		padding:10px 12px;
+		border-radius:8px;
+		border:1px solid #ddd;
+		background:white;
+		font-size:15px;
+		min-width:56px;
+		color:inherit;
+	}
+	.btn.primary{background:var(--accent);color:white;border-color:var(--accent-dark)}
+	.btn.spin{background:linear-gradient(180deg,var(--accent) 0%,var(--accent-dark) 100%);color:white;font-weight:600;padding:12px 18px;border-radius:12px;min-width:120px}
+	
+	.options{list-style:none;padding:10px 0;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+	.option-item{display:flex;align-items:center;gap:10px;background:#fbfaf8;padding:8px;border-radius:8px;border:1px solid #f0ece8}
+	.option-item .opt-label{flex:1;font-size:15px;word-break:break-word}
+	
+	/* Ensure actions stay horizontal and buttons don't wrap */
+	.opt-actions{display:flex;gap:6px;align-items:center}
+	.small-btn{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;border:1px solid rgba(0,0,0,0.06);background:var(--card);font-size:13px;color:inherit;white-space:nowrap;height:36px}
+	.weight-input{width:72px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.06);background:var(--card);color:inherit}
+	/* make label input narrower so it doesn't dominate the row; allow space for weight + delete */
+	.opt-label-input{flex:0.68;max-width:calc(100% - 160px);font-size:15px;padding:6px 8px;border-radius:6px;border:1px solid rgba(0,0,0,0.06);background:transparent;color:inherit}
+	
+	/* dark mode: make clear buttons readable and ensure weight & delete are visible */
+	:root.dark #clearBtn,
+	:root.dark #clearHistoryBtn {
+		color: #fff;
+		border-color: rgba(255,255,255,0.08);
+		background: transparent;
+	}
+	/* option text, probability and delete button should be visible (use black text) in dark mode */
+	:root.dark .weight-input,
+	:root.dark .small-btn,
+	:root.dark .opt-label-input {
+		color: #000;
+		border-color: rgba(255,255,255,0.08);
+		background: transparent;
+	}
+	
+	.bottom-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-top:10px}
+	
+	.wheel-wrap{position:relative;width:520px;height:520px;display:flex;align-items:center;justify-content:center}
+	canvas{width:100%;height:100%;border-radius:50%;box-shadow:var(--shadow);background:transparent}
+	.marker{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:28px;color:#000;pointer-events:none}
+	
+	.controls-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+	.switch{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+	.switch input{width:18px;height:18px}
+	
+	.history{margin-top:10px;border-top:1px dashed rgba(0,0,0,0.06);padding-top:8px;font-size:14px;color:var(--muted);max-height:140px;overflow:auto}
+	.history-item{display:flex;justify-content:space-between;padding:6px 4px;border-radius:6px}
+	.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:rgba(0,0,0,0.85);color:white;padding:10px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.4);font-weight:600;pointer-events:none;opacity:0;transition:opacity 240ms}
+	.toast.show{opacity:1;pointer-events:auto}
+	.theme-toggle{margin-left:auto}
+	.empty-note{color:var(--muted);font-size:13px;padding:8px 4px}
+	
+	@media (max-width:820px){
+		#app{flex-direction:column;max-width:420px;height:100vh}
+		.left{width:100%;height:auto;order:2}
+		.right{order:1;padding:8px}
+		.wheel-wrap{width:86vw;height:86vw}
+	}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="left">
+      <div class="controls">
+        <div class="input-row">
+          <input id="newOption" type="text" placeholder="新增選項" inputmode="text" />
+          <button id="addBtn" class="btn primary" aria-label="新增選項">新增</button>
+        </div>
+
+        <div class="controls-row" style="margin-top:8px">
+          <label class="switch"><input id="removeWinner" type="checkbox" /> 移除已中獎</label>
+          <label class="switch"><input id="equalWeights" type="checkbox" checked /> 等機率</label>
+          <label class="switch theme-toggle"><input id="darkMode" type="checkbox" /> 深色模式</label>
+        </div>
+
+        <ul id="optionsList" class="options"></ul>
+
+        <div class="history">
+          <div style="font-weight:600;margin-bottom:6px">中獎紀錄</div>
+          <div id="historyList"></div>
+          <div id="emptyHistory" class="empty-note">目前尚無紀錄</div>
+        </div>
+      </div>
+      <div class="bottom-row">
+        <button id="spinBtn" class="btn spin">轉動</button>
+        <div style="display:flex;gap:8px">
+          <button id="clearBtn" class="btn" title="清除所有選項">清除</button>
+          <button id="clearHistoryBtn" class="btn" title="清除歷史">清除紀錄</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="wheel-wrap">
+        <canvas id="wheel" width="520" height="520" aria-label="轉盤"></canvas>
+        <div class="marker" aria-hidden="true">▼</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module">
+	const STORAGE_KEY = 'wheel.options.v2';
+	const HISTORY_KEY = 'wheel.history.v1';
+	
+	const el = id => document.getElementById(id);
+	const newOptionInput = el('newOption');
+	const addBtn = el('addBtn');
+	const optionsList = el('optionsList');
+	const wheelCanvas = el('wheel');
+	const spinBtn = el('spinBtn');
+	const clearBtn = el('clearBtn');
+	const clearHistoryBtn = el('clearHistoryBtn');
+	const removeWinnerChk = el('removeWinner');
+	const equalWeightsChk = el('equalWeights');
+	const toastEl = el('toast');
+	const historyListEl = el('historyList');
+	const emptyHistoryEl = el('emptyHistory');
+	const darkModeChk = el('darkMode');
+	
+	let options = loadOptions();
+	if (!options || options.length === 0) {
+	options = [
+		{id: genId(), label:'選項 1', weight:1},
+		{id: genId(), label:'選項 2', weight:1},
+		{id: genId(), label:'選項 3', weight:1},
+	];
+	saveOptions();
+	}
+	let history = loadHistory();
+	
+	function genId(){ return Math.random().toString(36).slice(2,9); }
+	
+	function loadOptions(){
+	try{
+		const raw = localStorage.getItem(STORAGE_KEY);
+		return raw ? JSON.parse(raw) : [];
+	}catch(e){return []}
+	}
+	function saveOptions(){
+	try{localStorage.setItem(STORAGE_KEY, JSON.stringify(options));}
+	catch(e){}
+	}
+	function loadHistory(){
+	try{
+		const raw = localStorage.getItem(HISTORY_KEY);
+		return raw ? JSON.parse(raw) : [];
+	}catch(e){return []}
+	}
+	function saveHistory(){
+	try{localStorage.setItem(HISTORY_KEY, JSON.stringify(history));}
+	catch(e){}
+	}
+	
+	function renderOptions(){
+	optionsList.innerHTML = '';
+	if (options.length === 0){
+		const p = document.createElement('div');
+		p.className = 'empty-note';
+		p.textContent = '尚無選項，請新增';
+		optionsList.appendChild(p);
+		return;
+	}
+	options.forEach((opt, i) => {
+		const li = document.createElement('li');
+		li.className = 'option-item';
+	
+		// inline editable label input
+		const labelInput = document.createElement('input');
+		labelInput.className = 'opt-label-input';
+		labelInput.type = 'text';
+		labelInput.value = opt.label || '';
+		labelInput.addEventListener('change', () => {
+		opt.label = labelInput.value.trim() || opt.label;
+		saveOptions();
+		drawWheel();
+		renderHistory();
+		});
+		labelInput.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter') labelInput.blur();
+		});
+	
+		const weightInput = document.createElement('input');
+		weightInput.className = 'weight-input';
+		weightInput.type = 'number';
+		weightInput.min = '1';
+		weightInput.value = (opt.weight || 1);
+		weightInput.title = '權重 (數字越高被選中機率越大)';
+		weightInput.addEventListener('change', () => {
+		const v = Math.max(1, Math.floor(Number(weightInput.value) || 1));
+		opt.weight = v;
+		if (equalWeightsChk.checked){
+			options.forEach(o => o.weight = v);
+		}
+		saveOptions();
+		drawWheel();
+		renderOptions();
+		});
+	
+		const actions = document.createElement('div');
+		actions.className = 'opt-actions';
+	
+		const delBtn = document.createElement('button');
+		delBtn.className = 'small-btn';
+		delBtn.textContent = '刪除';
+		delBtn.onclick = () => {
+		options.splice(i,1);
+		saveOptions();
+		renderOptions();
+		drawWheel();
+		};
+	
+		actions.appendChild(weightInput);
+		actions.appendChild(delBtn);
+		li.appendChild(labelInput);
+		li.appendChild(actions);
+		optionsList.appendChild(li);
+	});
+	}
+	
+	addBtn.addEventListener('click', () => {
+	const v = newOptionInput.value.trim();
+	if (!v) return;
+	const weight = 1;
+	options.push({id: genId(), label: v, weight});
+	newOptionInput.value = '';
+	if (equalWeightsChk.checked){
+		options.forEach(o => o.weight = weight);
+	}
+	saveOptions();
+	renderOptions();
+	drawWheel();
+	});
+	
+	newOptionInput.addEventListener('keydown', (e) => {
+	if (e.key === 'Enter') addBtn.click();
+	});
+	
+	clearBtn.addEventListener('click', () => {
+	if (!confirm('確定要清除所有選項？')) return;
+	options = [];
+	saveOptions();
+	renderOptions();
+	drawWheel();
+	});
+	
+	clearHistoryBtn.addEventListener('click', () => {
+	if (!confirm('確定要清除紀錄？')) return;
+	history = [];
+	saveHistory();
+	renderHistory();
+	});
+	
+	/* Wheel drawing and spin - relocated here */
+	const ctx = wheelCanvas.getContext('2d', {alpha: true});
+	let DPR = Math.max(1, window.devicePixelRatio || 1);
+	function resizeCanvas(){
+	DPR = Math.max(1, window.devicePixelRatio || 1);
+	const rect = wheelCanvas.getBoundingClientRect();
+	wheelCanvas.width = Math.floor(rect.width * DPR);
+	wheelCanvas.height = Math.floor(rect.height * DPR);
+	ctx.setTransform(DPR,0,0,DPR,0,0);
+	drawWheel();
+	}
+	const COLORS = [
+	'#FFB4A2','#E9C46A','#2A9D8F','#E76F51','#F4A261','#8AB4FF','#CDB4DB','#A5FFD6','#FFD6A5'
+	];
+	
+	window.addEventListener('resize', resizeCanvas);
+	resizeCanvas();
+	
+	function drawWheel(rotation = 0){
+	const w = wheelCanvas.width / DPR;
+	const h = wheelCanvas.height / DPR;
+	const cx = w/2, cy = h/2, r = Math.min(w,h)/2 - 6;
+	ctx.clearRect(0,0,w,h);
+	const n = Math.max(1, options.length);
+	
+	// compute total weight and per-slice angles
+	const totalWeight = options.reduce((s,o)=>s+(o.weight||1),0) || 1;
+	const full = Math.PI * 2;
+	let angleStart = 0;
+	
+	// choose text color for canvas depending on theme
+	const isDark = document.documentElement.classList.contains('dark');
+	const labelColor = isDark ? '#fff' : '#1b1b1b';
+	const pctColor = isDark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.85)';
+	
+	ctx.save();
+	ctx.translate(cx,cy);
+	ctx.rotate(rotation);
+	for(let i=0;i<n;i++){
+		const weight = options[i] ? (options[i].weight || 1) : 1;
+		const sliceAngle = full * (weight / totalWeight);
+		const start = angleStart;
+		const end = start + sliceAngle;
+	
+		ctx.beginPath();
+		ctx.moveTo(0,0);
+		ctx.arc(0,0,r,start,end,false);
+		ctx.closePath();
+		ctx.fillStyle = COLORS[i % COLORS.length];
+		ctx.fill();
+		ctx.strokeStyle = '#fff';
+		ctx.lineWidth = 2;
+		ctx.stroke();
+	
+		// draw label + probability at slice center
+		ctx.save();
+		const mid = (start + end) / 2;
+		ctx.rotate(mid);
+		ctx.translate(r*0.58,0);
+		ctx.rotate(Math.PI/2);
+	
+		// label
+		ctx.fillStyle = labelColor;
+		const baseFont = Math.max(12, Math.floor(r/10));
+		ctx.font = `${baseFont}px sans-serif`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		const text = options[i] ? options[i].label : '';
+		wrapText(ctx, text, 0, -baseFont*0.4, r*0.7, baseFont);
+	
+		// probability percentage (smaller, below the label)
+		const pct = Math.round((weight / totalWeight) * 100);
+		ctx.fillStyle = pctColor;
+		ctx.font = `${Math.max(10, Math.floor(baseFont*0.8))}px sans-serif`;
+		ctx.fillText(pct + '%', 0, baseFont * 1.1);
+	
+		ctx.restore();
+	
+		angleStart += sliceAngle;
+	}
+	ctx.restore();
+	
+	ctx.beginPath();
+	ctx.arc(cx,cy, r*0.14,0,Math.PI*2);
+	ctx.fillStyle = '#fff';
+	ctx.fill();
+	ctx.lineWidth = 2;
+	ctx.strokeStyle = '#eee';
+	ctx.stroke();
+	}
+	
+	function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+	const hasSpace = /\s/.test(text);
+	const tokens = hasSpace ? text.split(' ') : text.split('');
+	const lines = [];
+	let line = '';
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i];
+		const test = hasSpace ? (line ? line + ' ' + token : token) : line + token;
+		const metrics = ctx.measureText(test);
+		if (metrics.width > maxWidth && line) {
+		lines.push(line);
+		line = token;
+		} else {
+		line = test;
+		}
+	}
+	if (line) lines.push(line);
+	const offset = (lines.length - 1) * - (lineHeight / 2);
+	lines.forEach((ln, i) => ctx.fillText(ln, x, y + offset + i * lineHeight));
+	}
+	
+	/* Weighted random helper */
+	function pickIndexByWeight(arr){
+	const total = arr.reduce((s,a)=>s+(a.weight||1),0);
+	if (total <= 0) return Math.floor(Math.random()*arr.length);
+	let r = Math.random() * total;
+	for (let i=0;i<arr.length;i++){
+		r -= (arr[i].weight||1);
+		if (r < 0) return i;
+	}
+	return arr.length -1;
+	}
+	
+	/* Spin mechanics */
+	let isSpinning = false;
+	let currentRotation = 0; // radians
+	
+	function getRandomInt(max){ return Math.floor(Math.random()*max); }
+	
+	async function spin(){
+	if (isSpinning || options.length === 0) return;
+	isSpinning = true;
+	spinBtn.disabled = true;
+	clearBtn.disabled = true;
+	addBtn.disabled = true;
+	
+	const n = options.length;
+	const targetIndex = pickIndexByWeight(options);
+	const anglePer = (Math.PI * 2) / n;
+	const sliceCenter = targetIndex * anglePer + anglePer / 2;
+	
+	const startRotation = ((currentRotation % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+	const desiredRotation = -Math.PI/2 - sliceCenter;
+	let desiredNorm = ((desiredRotation % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+	const extraSpins = 3 + getRandomInt(3); // 3..5
+	const totalTarget = extraSpins * Math.PI * 2 + desiredNorm;
+	let delta = totalTarget - startRotation;
+	if (delta < 0) delta += Math.ceil(Math.abs(delta) / (Math.PI*2)) * Math.PI*2;
+	
+	const duration = 2800 + getRandomInt(1200);
+	const start = performance.now();
+	const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+	
+	return new Promise(resolve => {
+		function frame(now){
+		const t = Math.min(1, (now - start)/duration);
+		const eased = easeOutCubic(t);
+		currentRotation = startRotation + delta * eased;
+		drawWheel(currentRotation);
+		if (t < 1){
+			requestAnimationFrame(frame);
+		} else {
+			isSpinning = false;
+			spinBtn.disabled = false;
+			clearBtn.disabled = false;
+			addBtn.disabled = false;
+			const finalRotation = ((currentRotation % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+			const atTopAngle = -Math.PI/2 - finalRotation;
+			const normalized = ((atTopAngle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+			const landed = Math.floor(normalized / anglePer) % n;
+			const winner = options[landed];
+			const record = {id: winner.id, label: winner.label, time: Date.now()};
+			history.unshift(record);
+			saveHistory();
+			renderHistory();
+			if (removeWinnerChk.checked){
+			options = options.filter(o => o.id !== winner.id);
+			saveOptions();
+			renderOptions();
+			drawWheel();
+			}
+			showToast('結果: ' + (winner.label || ''));
+			setTimeout(resolve, 300);
+		}
+		}
+		requestAnimationFrame(frame);
+	});
+	}
+	
+	spinBtn.addEventListener('click', spin);
+	
+	/* history rendering */
+	function renderHistory(){
+	historyListEl.innerHTML = '';
+	if (!history || history.length === 0){
+		emptyHistoryEl.style.display = '';
+		return;
+	}
+	emptyHistoryEl.style.display = 'none';
+	history.forEach(h => {
+		const div = document.createElement('div');
+		div.className = 'history-item';
+		const left = document.createElement('div');
+		left.textContent = h.label;
+		const right = document.createElement('div');
+		const d = new Date(h.time);
+		right.textContent = d.toLocaleString();
+		div.appendChild(left);
+		div.appendChild(right);
+		historyListEl.appendChild(div);
+	});
+	}
+	
+	/* toast */
+	let toastTimer = null;
+	function showToast(msg, ms = 2200){
+	toastEl.textContent = msg;
+	toastEl.classList.add('show');
+	if (toastTimer) clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => {
+		toastEl.classList.remove('show');
+	}, ms);
+	}
+	
+	/* toggle equal weights */
+	equalWeightsChk.addEventListener('change', () => {
+	if (equalWeightsChk.checked && options.length){
+		const v = options[0].weight || 1;
+		options.forEach(o => o.weight = v);
+		saveOptions();
+		renderOptions();
+		drawWheel();
+	}
+	});
+	
+	/* dark mode */
+	darkModeChk.addEventListener('change', () => {
+	if (darkModeChk.checked) document.documentElement.classList.add('dark');
+	else document.documentElement.classList.remove('dark');
+	});
+	
+	/* initialize draw and render */
+	renderOptions();
+	renderHistory();
+	drawWheel();
+	
+	/* helpers for touch-friendly UX: long press to edit label */
+	let longPressTimer = null;
+	optionsList.addEventListener('pointerdown', (e) => {
+	const li = e.target.closest('li');
+	if (!li) return;
+	const idx = Array.from(optionsList.children).indexOf(li);
+	longPressTimer = setTimeout(() => {
+		const opt = options[idx];
+		if (!opt) return;
+		showEditModal(opt);
+	}, 600);
+	});
+	optionsList.addEventListener('pointerup', (e) => {
+	clearTimeout(longPressTimer);
+	});
+	optionsList.addEventListener('pointerleave', (e) => {
+	clearTimeout(longPressTimer);
+	});
+	
+	
+	
+	// initial focus usability
+	newOptionInput.focus();
+  </script>
+</body>
+</html>
